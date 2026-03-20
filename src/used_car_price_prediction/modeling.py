@@ -1,4 +1,6 @@
-﻿import numpy as np
+﻿from datetime import date
+
+import numpy as np
 import pandas as pd
 from catboost import CatBoostRegressor
 from joblib import dump, load
@@ -17,7 +19,7 @@ def predict_car_price_ultimate(batch_df, model, encoders, scaler):
 
 def feature_engineering(df_input, encoders=None, scaler=None, fit=False):
     df_out = df_input.copy()
-    current_year = 2025
+    current_year = date.today().year
 
     df_out["car_age"] = current_year - df_out["year"]
     df_out["mileage_per_year"] = df_out["mileage"] / np.where(df_out["car_age"] == 0, 1, df_out["car_age"])
@@ -35,45 +37,45 @@ def feature_engineering(df_input, encoders=None, scaler=None, fit=False):
         df_out["model"].fillna("").str.upper().str.contains("Q[0-9]|X[0-9]|GLC|X3|X5|TUCSON|SPORTAGE|KUGA|3008|5008")
     ).astype(int)
 
-    categorical_cols = ["brand", "model", "transmission", "fuel_type"]
+    categorical_columns = ["brand", "model", "transmission", "fuel_type"]
     if fit:
         encoders = {}
-        for col in categorical_cols:
+        for column in categorical_columns:
             encoder = LabelEncoder()
-            df_out[col] = encoder.fit_transform(df_out[col].astype(str))
-            encoders[col] = encoder
+            df_out[column] = encoder.fit_transform(df_out[column].astype(str))
+            encoders[column] = encoder
     else:
-        for col in categorical_cols:
-            if col in encoders:
-                df_out[col] = df_out[col].apply(
-                    lambda x: encoders[col].transform([x])[0] if x in encoders[col].classes_ else len(encoders[col].classes_) // 2
+        for column in categorical_columns:
+            if column in encoders:
+                df_out[column] = df_out[column].apply(
+                    lambda value: encoders[column].transform([value])[0]
+                    if value in encoders[column].classes_
+                    else len(encoders[column].classes_) // 2
                 )
             else:
-                df_out[col] = 0
+                df_out[column] = 0
 
-    num_cols = ["year", "mileage", "car_age", "mileage_per_year"]
+    numeric_columns = ["year", "mileage", "car_age", "mileage_per_year"]
     if fit:
         scaler = StandardScaler()
-        df_out[num_cols] = scaler.fit_transform(df_out[num_cols])
+        df_out[numeric_columns] = scaler.fit_transform(df_out[numeric_columns])
     else:
-        df_out[num_cols] = scaler.transform(df_out[num_cols])
+        df_out[numeric_columns] = scaler.transform(df_out[numeric_columns])
 
-    features = [
+    feature_columns = [
         "brand", "model", "year", "mileage", "transmission", "fuel_type",
         "car_age", "mileage_per_year", "is_premium", "is_diesel",
         "is_automatic", "is_hybrid", "is_suv",
     ]
-    return df_out, features, encoders, scaler
+    return df_out, feature_columns, encoders, scaler
 
 
 def run_training():
     with db_connection() as conn:
         df = pd.read_sql_query(f"SELECT * FROM {TABLE_NAME}", conn)
 
-    print(
-        f"Vehicles: {len(df)}, Missing prices: {df['price'].isnull().sum()} "
-        f"({df['price'].isnull().sum() / len(df) * 100:.1f}%)"
-    )
+    missing_price_count = df["price"].isnull().sum()
+    print(f"Vehicles: {len(df)}, Missing prices: {missing_price_count} ({missing_price_count / len(df) * 100:.1f}%)")
 
     df_train = df[df["price"].notnull()].copy()
     df_missing = df[df["price"].isnull()].copy()
@@ -84,8 +86,8 @@ def run_training():
 
     print(f"After cleaning: {len(df_train)} vehicles")
 
-    df_train_fe, features, encoders, scaler = feature_engineering(df_train, fit=True)
-    x_data = df_train_fe[features]
+    df_train_fe, feature_columns, encoders, scaler = feature_engineering(df_train, fit=True)
+    x_data = df_train_fe[feature_columns]
     y_data = df_train_fe["price"]
 
     print("\nFINAL STATISTICS:")
@@ -122,9 +124,9 @@ def run_training():
     mad_to_eur = 0.091
 
     print("\nMODEL PERFORMANCE:")
-    print(f"RÂ² Score: {r2:.3f}")
-    print(f"MAE: {mae:,.0f} MAD ({mae * mad_to_eur:,.0f} â‚¬)")
-    print(f"RMSE: {rmse:,.0f} MAD ({rmse * mad_to_eur:,.0f} â‚¬)")
+    print(f"R² Score: {r2:.3f}")
+    print(f"MAE: {mae:,.0f} MAD ({mae * mad_to_eur:,.0f} €)")
+    print(f"RMSE: {rmse:,.0f} MAD ({rmse * mad_to_eur:,.0f} €)")
     print(f"MAPE: {mape:.1f}%")
     print(f"Accuracy: {max(0, 100 - mape):.1f}%")
 
@@ -152,7 +154,7 @@ def run_training():
 
     print("\nFINAL MODEL REPORT:")
     print(f"   - {len(x_data):,} vehicles analyzed")
-    print(f"   - RÂ² = {r2:.3f}")
+    print(f"   - R² = {r2:.3f}")
     print(f"   - Mean Absolute Error: {mae:,.0f} MAD")
     print(f"   - Accuracy: {max(0, 100 - mape):.1f}%")
 
@@ -184,4 +186,4 @@ def run_reference_predictions():
     for car in test_cars:
         price_mad, price_eur = predict_single_car(car)
         print(f"{car['brand']:12} {car['model']:10} {car['year']} | {car['mileage']:6,} km")
-        print(f"  {price_mad:>8,.0f} MAD  â‰ˆ {price_eur:>7,.0f} EUR\n")
+        print(f"  {price_mad:>8,.0f} MAD  ≈ {price_eur:>7,.0f} EUR\n")

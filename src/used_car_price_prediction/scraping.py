@@ -55,8 +55,8 @@ def export_cleaned_dataset(conn):
     df["year"] = pd.to_numeric(df["year"], errors="coerce")
     df["mileage"] = pd.to_numeric(df["mileage"], errors="coerce")
     df["price"] = pd.to_numeric(df["price"], errors="coerce")
-    cols = ["brand", "model", "year", "mileage", "transmission", "fuel_type", "price"]
-    df = df[cols]
+    columns = ["brand", "model", "year", "mileage", "transmission", "fuel_type", "price"]
+    df = df[columns]
     print(f"Total records exported: {len(df)}")
     return df
 
@@ -81,7 +81,7 @@ def normalize_brand(brand_name):
         "LAND-ROVER", "LEXUS", "LINCOLN", "MAHINDRA", "MASERATI", "MAZDA", "MAZINO",
         "MERCEDES-BENZ", "MG", "MINI", "MITSUBISHI", "NISSAN", "OPEL", "PEUGEOT", "PORSCHE",
         "RENAULT", "SEAT", "SERES", "SKODA", "SMART", "SSANGYONG", "SUBARU", "SUZUKI",
-        "TATA", "TESLA", "TOYOTA", "VOLKSWAGEN", "VOLVO"
+        "TATA", "TESLA", "TOYOTA", "VOLKSWAGEN", "VOLVO",
     ]
 
     if not brand_name:
@@ -110,9 +110,9 @@ def extract_car_data(url):
             data[label] = value
 
     brand = normalize_brand(data.get("Marque"))
-    model = data.get("ModÃ¨le")
-    year = data.get("AnnÃ©e-ModÃ¨le")
-    mileage = data.get("KilomÃ©trage")
+    model = data.get("Modèle")
+    year = data.get("Année-Modèle")
+    mileage = data.get("Kilométrage")
     transmission = data.get("Boite de vitesses")
     fuel_type = data.get("Type de carburant")
 
@@ -125,27 +125,27 @@ def extract_car_data(url):
 def run_scraper(base_url):
     with db_connection() as conn:
         create_table(conn)
-        total = 0
+        total_cars = 0
         page_number = 1
         max_cars = 10
 
         print("\nStarting Scraping...")
 
-        while total < max_cars:
+        while total_cars < max_cars:
             url = f"{base_url}?o={page_number}"
             response = get_page(url)
             if not response:
                 break
 
             soup = BeautifulSoup(response.content, "lxml")
-            car_links = soup.find_all("a", href=lambda x: x and "/voitures_d_occasion/" in x)
+            car_links = soup.find_all("a", href=lambda href: href and "/voitures_d_occasion/" in href)
             if not car_links:
                 print("No more listings found. Scraping complete.")
                 break
 
             for car_element in tqdm(car_links, desc=f"Page {page_number}", ncols=80):
-                if total >= max_cars:
-                    print(f"Reached limit ({total} cars).")
+                if total_cars >= max_cars:
+                    print(f"Reached limit ({total_cars} cars).")
                     break
 
                 price_tag = car_element.find("span", class_="sc-b88r7z-2 eVweKh")
@@ -161,10 +161,10 @@ def run_scraper(base_url):
 
                 brand, model, year, mileage, transmission, fuel_type = car_data
                 insert_record(conn, (brand, model, year, mileage, transmission, fuel_type, price))
-                total += 1
+                total_cars += 1
 
             page_number += 1
 
-        print(f"\nScraping completed successfully. Total cars saved: {total}")
+        print(f"\nScraping completed successfully. Total cars saved: {total_cars}")
         cleaned_df = export_cleaned_dataset(conn)
         print(cleaned_df.head())

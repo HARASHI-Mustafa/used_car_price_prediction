@@ -1,5 +1,4 @@
-﻿import os
-import sqlite3
+﻿import sqlite3
 
 from .cleaning import run_cleaning
 from .db_utils import db_connection
@@ -9,17 +8,17 @@ from .settings import DB_PATH, DEFAULT_BASE_URL, TABLE_NAME
 
 
 def menu():
-    database_created = False
-    if os.path.isfile(DB_PATH):
+    is_dataset_ready = False
+    if DB_PATH.is_file():
         try:
             with db_connection() as conn:
                 cursor = conn.cursor()
                 cursor.execute(f"SELECT COUNT(*) FROM {TABLE_NAME}")
-                count = cursor.fetchone()[0]
-            if count >= 10:
-                database_created = True
+                row_count = cursor.fetchone()[0]
+            if row_count >= 10:
+                is_dataset_ready = True
             else:
-                print(f"Database exists but table '{TABLE_NAME}' has less than 10 rows ({count}).")
+                print(f"Database exists but table '{TABLE_NAME}' has less than 10 rows ({row_count}).")
         except sqlite3.OperationalError:
             print(f"Table '{TABLE_NAME}' does not exist. Please create the dataset first.")
     else:
@@ -35,23 +34,28 @@ def menu():
             print("5. Exit")
             print()
 
-            choice = int(input("Select an option (1-5): "))
+            raw_choice = input("Select an option (1-5): ").strip()
+            if not raw_choice.isdigit():
+                print("Invalid input. Please enter a number between 1 and 5.")
+                continue
+
+            choice = int(raw_choice)
 
             if choice == 1:
                 run_scraper(DEFAULT_BASE_URL)
-                database_created = True
+                is_dataset_ready = True
             elif choice == 2:
-                if not database_created:
+                if not is_dataset_ready:
                     print("The database does not exist. Please create it first.")
                 else:
                     run_cleaning()
             elif choice == 3:
-                if not database_created:
+                if not is_dataset_ready:
                     print("The database does not exist. Please create it first.")
                 else:
                     run_training()
             elif choice == 4:
-                if not database_created:
+                if not is_dataset_ready:
                     print("The database does not exist. Please create it first.")
                 else:
                     run_reference_predictions()
