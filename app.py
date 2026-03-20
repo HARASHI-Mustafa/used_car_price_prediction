@@ -8,12 +8,14 @@ def menu():
     database_created = False
     if os.path.isfile(DB_NAME):
         try:
-            source_cursor.execute(f"SELECT COUNT(*) FROM {TABLE_NAME}")
-            count = source_cursor.fetchone()[0]
-            if count >= 10:
-                database_created = True
-            else:
-                print(f"Database exists but table '{TABLE_NAME}' has less than 10 rows ({count}).")
+            with get_db_connection() as conn:
+                cursor = conn.cursor()
+                cursor.execute(f"SELECT COUNT(*) FROM {TABLE_NAME}")
+                count = cursor.fetchone()[0]
+                if count >= 10:
+                    database_created = True
+                else:
+                    print(f"Database exists but table '{TABLE_NAME}' has less than 10 rows ({count}).")
         except sqlite3.OperationalError:
             print(f"Table '{TABLE_NAME}' does not exist. Please create the dataset first.")
     else:
@@ -57,10 +59,6 @@ def menu():
     except KeyboardInterrupt:
         print()
         print("Program manually interrupted. Goodbye!")
-
-# Check if the used_cars.db file exists
-if os.path.isfile("used_cars.db"):
-    database_created = True
 
 # Call the main menu
 if __name__ == "__main__":

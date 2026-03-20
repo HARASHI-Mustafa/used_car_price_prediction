@@ -22,6 +22,6 @@ warnings.filterwarnings('ignore')
 DB_NAME = "used_cars.db"
 TABLE_NAME = "usedCars"
 
-# Create connection
-source_conn = sqlite3.connect(DB_NAME)
-source_cursor = source_conn.cursor()
+def get_db_connection():
+    """Returns a new SQLite connection."""
+    return sqlite3.connect(DB_NAME)

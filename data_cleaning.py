@@ -2,7 +2,8 @@ from config import *
 
 def main():
     # Load data from SQLite database
-    df = pd.read_sql_query("SELECT * FROM usedCars", source_conn)
+    with get_db_connection() as conn:
+        df = pd.read_sql_query("SELECT * FROM usedCars", conn)
 
     print("Initial Raw Dataset")
     print(f"Initial dataset size: {len(df)} rows")
@@ -101,8 +102,9 @@ def main():
         print(f"Total : {total_brand}")
 
     # Save cleaned dataset back to DB (shared connection)
-    df.to_sql(TABLE_NAME, source_conn, if_exists="replace", index=False)
-    source_conn.commit()
+    with get_db_connection() as conn:
+        df.to_sql(TABLE_NAME, conn, if_exists="replace", index=False)
+        conn.commit()
 
     print("\nCleaning and Analysis Completed")
     print(f"Final dataset size after cleaning: {len(df)} rows.\n")

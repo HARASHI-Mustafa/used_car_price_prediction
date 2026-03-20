@@ -8,33 +8,38 @@ HEADERS = {
 }
 
 def create_table():
-    source_cursor.execute(f"""
-        CREATE TABLE IF NOT EXISTS {TABLE_NAME} (
-            brand TEXT,
-            model TEXT,
-            year INTEGER,
-            mileage INTEGER,
-            transmission TEXT,
-            fuel_type TEXT,
-            price REAL,
-            UNIQUE(brand, model, year, mileage, transmission, fuel_type)
-        )
-    """)
-    source_conn.commit()
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute(f"""
+            CREATE TABLE IF NOT EXISTS {TABLE_NAME} (
+                brand TEXT,
+                model TEXT,
+                year INTEGER,
+                mileage INTEGER,
+                transmission TEXT,
+                fuel_type TEXT,
+                price REAL,
+                UNIQUE(brand, model, year, mileage, transmission, fuel_type)
+            )
+        """)
+        conn.commit()
 
 
 def insert_record(data):
-    source_cursor.execute(f"""
-        INSERT OR IGNORE INTO {TABLE_NAME}
-        (brand, model, year, mileage, transmission, fuel_type, price)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-    """, data)
-    source_conn.commit()
+    with get_db_connection() as conn:
+        cursor = conn.cursor()
+        cursor.execute(f"""
+            INSERT OR IGNORE INTO {TABLE_NAME}
+            (brand, model, year, mileage, transmission, fuel_type, price)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        """, data)
+        conn.commit()
 
 
 def export_cleaned_dataset():
     # Load data from source database
-    df = pd.read_sql_query(f"SELECT * FROM {TABLE_NAME}", source_conn)
+    with get_db_connection() as conn:
+        df = pd.read_sql_query(f"SELECT * FROM {TABLE_NAME}", conn)
 
     # Clean and transform the data
     df.dropna(subset=['brand', 'model', 'year'], inplace=True)
@@ -174,7 +179,6 @@ def main(base_url):
     # Export cleaned dataset after scraping
     cleaned_df = export_cleaned_dataset()
     print(cleaned_df.head())
-    source_conn.close()
 
 if __name__ == "__main__":
     main("https://www.avito.ma/fr/maroc/voitures_d_occasion-à_vendre")
