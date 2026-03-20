@@ -1,58 +1,80 @@
 ﻿# Used Car Price Prediction
 
-## Overview
-This project is a simple end-to-end machine learning pipeline to estimate missing prices in used-car listings.
+A lightweight end-to-end machine learning project that predicts missing prices in used-car listings.
 
-Main steps:
-1. Scrape listings
-2. Clean and analyze data
-3. Train a CatBoost model
-4. Predict missing prices
-5. Run reference test predictions
+The project is intentionally simple and script-driven:
+- Scrape listings into SQLite
+- Clean and normalize the dataset
+- Train a CatBoost regressor
+- Predict missing prices and export results
+- Run reference inference examples
 
-## Current Project Structure
+## Project Structure
 
 ```text
 used_car_price_prediction/
 ├── src/used_car_price_prediction/
-│   ├── settings.py
-│   ├── db_utils.py
-│   ├── scraping.py
-│   ├── cleaning.py
-│   ├── modeling.py
-│   └── cli.py
+│   ├── __init__.py
+│   ├── settings.py        # Paths and runtime settings
+│   ├── db_utils.py        # SQLite connection utility
+│   ├── scraping.py        # Data collection from listings website
+│   ├── cleaning.py        # Data cleaning and analysis
+│   ├── modeling.py        # Training + inference logic
+│   └── cli.py             # Interactive menu workflow
 ├── scripts/
-│   ├── app.py
+│   ├── app.py             # Main CLI entrypoint
 │   ├── run_scraper.py
 │   ├── run_cleaning.py
 │   ├── run_training.py
 │   └── run_test_model.py
-├── data/
-│   ├── used_cars.db
-│   └── usedCars_with_predicted_prices.csv
-├── artifacts/
-│   ├── catboost_model.cbm
-│   ├── encoders.joblib
-│   └── scaler.joblib
+├── data/                  # Runtime data outputs (DB/CSV)
+├── artifacts/             # Trained model and preprocessing artifacts
+├── tests/                 # Minimal smoke tests
 ├── requirements.txt
+├── requirements-dev.txt
+├── pyproject.toml
 └── README.md
 ```
 
 ## Installation
 
+### 1) Create and activate a virtual environment
+
+Windows (PowerShell):
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+```
+
+macOS/Linux:
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+```
+
+### 2) Install dependencies
+
 ```bash
 pip install -r requirements.txt
 ```
 
-## Run Commands
+For development tools (tests/lint/format):
 
-Start CLI menu:
+```bash
+pip install -r requirements-dev.txt
+```
+
+## Usage
+
+### Interactive CLI
 
 ```bash
 python scripts/app.py
 ```
 
-Run each step directly:
+### Run each pipeline stage directly
 
 ```bash
 python scripts/run_scraper.py
@@ -61,14 +83,33 @@ python scripts/run_training.py
 python scripts/run_test_model.py
 ```
 
-## CLI Menu
-1. Create the dataset
-2. Filter the dataset
-3. Predict missing prices
-4. Test the model
-5. Exit
+## Data Pipeline
+
+### 1) Scraping
+- Collects car listings from the configured marketplace URL.
+- Extracts fields: brand, model, year, mileage, transmission, fuel type, and price.
+- Saves rows to SQLite (`data/used_cars.db`).
+
+### 2) Cleaning
+- Removes duplicates and invalid rows.
+- Fills missing values with brand-level then global statistics.
+- Writes cleaned data back to the same SQLite table.
+
+### 3) Training
+- Trains a `CatBoostRegressor` on rows with known prices.
+- Applies feature engineering (car age, mileage per year, indicator features).
+- Saves outputs:
+  - `artifacts/catboost_model.cbm`
+  - `artifacts/encoders.joblib`
+  - `artifacts/scaler.joblib`
+  - `data/usedCars_with_predicted_prices.csv`
+
+### 4) Testing / Inference
+- Loads the saved model and preprocessing artifacts.
+- Runs predictions on fixed sample vehicles.
+- Prints reference outputs to the console.
 
 ## Notes
-- Database file is stored in `data/used_cars.db`.
-- Trained model artifacts are stored in `artifacts/`.
-- Exported dataset with predicted prices is stored in `data/usedCars_with_predicted_prices.csv`.
+
+- The repository remains pip-based (no package manager switch).
+- `.env.example` is included for optional future configuration; no required environment variables are needed by default.
