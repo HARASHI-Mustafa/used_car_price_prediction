@@ -1,4 +1,12 @@
-from config import *
+import numpy as np
+import pandas as pd
+from catboost import CatBoostRegressor
+from joblib import dump
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import LabelEncoder, StandardScaler
+
+from config import TABLE_NAME, create_db_connection
 
 # PREDICTION FUNCTION
 def predict_car_price_ultimate(batch_df, model, encoders, scaler):
@@ -61,7 +69,8 @@ def feature_engineering(df_input, encoders=None, scaler=None, fit=False):
 
 def main():
     # Load data
-    df = pd.read_sql_query("SELECT * FROM usedCars", source_conn)
+    with create_db_connection() as conn:
+        df = pd.read_sql_query(f"SELECT * FROM {TABLE_NAME}", conn)
     print(f"Vehicles: {len(df)}, Missing prices: {df['price'].isnull().sum()} "
           f"({df['price'].isnull().sum() / len(df) * 100:.1f}%)")
 

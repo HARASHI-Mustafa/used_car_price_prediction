@@ -1,4 +1,12 @@
-from config import *
+import difflib
+import re
+
+import pandas as pd
+import requests
+from bs4 import BeautifulSoup
+from tqdm import tqdm
+
+from config import TABLE_NAME, create_db_connection
 
 # CONFIGURATION
 HEADERS = {
@@ -7,8 +15,9 @@ HEADERS = {
                   'Chrome/91.0.4472.124 Safari/537.36'
 }
 
-def create_table():
-    source_cursor.execute(f"""
+def create_table(conn):
+    cursor = conn.cursor()
+    cursor.execute(f"""
         CREATE TABLE IF NOT EXISTS {TABLE_NAME} (
             brand TEXT,
             model TEXT,
@@ -20,21 +29,22 @@ def create_table():
             UNIQUE(brand, model, year, mileage, transmission, fuel_type)
         )
     """)
-    source_conn.commit()
+    conn.commit()
 
 
-def insert_record(data):
-    source_cursor.execute(f"""
+def insert_record(conn, data):
+    cursor = conn.cursor()
+    cursor.execute(f"""
         INSERT OR IGNORE INTO {TABLE_NAME}
         (brand, model, year, mileage, transmission, fuel_type, price)
         VALUES (?, ?, ?, ?, ?, ?, ?)
     """, data)
-    source_conn.commit()
+    conn.commit()
 
 
-def export_cleaned_dataset():
+def export_cleaned_dataset(conn):
     # Load data from source database
-    df = pd.read_sql_query(f"SELECT * FROM {TABLE_NAME}", source_conn)
+    df = pd.read_sql_query(f"SELECT * FROM {TABLE_NAME}", conn)
 
     # Clean and transform the data
     df.dropna(subset=['brand', 'model', 'year'], inplace=True)
@@ -121,60 +131,60 @@ def extract_car_data(url):
 
 # MAIN SCRAPER
 def main(base_url):
-    create_table()
-    total = 0
-    page_number = 1
-    MAX_CARS = 10
+    with create_db_connection() as conn:
+        create_table(conn)
+        total = 0
+        page_number = 1
+        MAX_CARS = 10
 
-    print("\nStarting Scraping...")
+        print("\nStarting Scraping...")
 
-    while total < MAX_CARS:
-        url = f"{base_url}?o={page_number}"
-        response = get_page(url)
-        if not response:
-            break
-
-        soup = BeautifulSoup(response.content, "lxml")
-        car_links = soup.find_all("a", href=lambda x: x and "/voitures_d_occasion/" in x)
-        if not car_links:
-            print("No more listings found. Scraping complete.")
-            break
-
-        for car_element in tqdm(car_links, desc=f"Page {page_number}", ncols=80):
-            if total >= MAX_CARS:
-                print(f"Reached limit ({total} cars).")
+        while total < MAX_CARS:
+            url = f"{base_url}?o={page_number}"
+            response = get_page(url)
+            if not response:
                 break
 
-            # Extract title and price
-            title_tag = car_element.find('p', attrs={'title': True})
-            title = title_tag.get('title').strip() if title_tag else "Unknown"
+            soup = BeautifulSoup(response.content, "lxml")
+            car_links = soup.find_all("a", href=lambda x: x and "/voitures_d_occasion/" in x)
+            if not car_links:
+                print("No more listings found. Scraping complete.")
+                break
 
-            price_tag = car_element.find('span', class_='sc-b88r7z-2 eVweKh')
-            if price_tag:
-                raw_price = price_tag.text.strip()
-                price = float(re.sub(r'[^0-9]', '', raw_price)) if raw_price else None
-            else:
-                price = None
+            for car_element in tqdm(car_links, desc=f"Page {page_number}", ncols=80):
+                if total >= MAX_CARS:
+                    print(f"Reached limit ({total} cars).")
+                    break
 
-            # Extract full car details
-            car_data = extract_car_data(car_element['href'])
-            if not car_data:
-                continue
+                # Extract title and price
+                title_tag = car_element.find('p', attrs={'title': True})
+                title = title_tag.get('title').strip() if title_tag else "Unknown"
 
-            brand, model, year, mileage, transmission, fuel_type = car_data
+                price_tag = car_element.find('span', class_='sc-b88r7z-2 eVweKh')
+                if price_tag:
+                    raw_price = price_tag.text.strip()
+                    price = float(re.sub(r'[^0-9]', '', raw_price)) if raw_price else None
+                else:
+                    price = None
 
-            # Insert into database
-            insert_record((brand, model, year, mileage, transmission, fuel_type, price))
-            total += 1
+                # Extract full car details
+                car_data = extract_car_data(car_element['href'])
+                if not car_data:
+                    continue
 
-        page_number += 1
+                brand, model, year, mileage, transmission, fuel_type = car_data
 
-    print(f"\nScraping completed successfully. Total cars saved: {total}")
+                # Insert into database
+                insert_record(conn, (brand, model, year, mileage, transmission, fuel_type, price))
+                total += 1
 
-    # Export cleaned dataset after scraping
-    cleaned_df = export_cleaned_dataset()
-    print(cleaned_df.head())
-    source_conn.close()
+            page_number += 1
+
+        print(f"\nScraping completed successfully. Total cars saved: {total}")
+
+        # Export cleaned dataset after scraping
+        cleaned_df = export_cleaned_dataset(conn)
+        print(cleaned_df.head())
 
 if __name__ == "__main__":
     main("https://www.avito.ma/fr/maroc/voitures_d_occasion-à_vendre")

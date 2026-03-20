@@ -1,4 +1,7 @@
-from config import *
+import os
+import sqlite3
+
+from config import DB_NAME, TABLE_NAME, create_db_connection
 from scraper import main as first_code
 from data_cleaning import main as second_code
 from price_prediction import main as third_code
@@ -8,8 +11,10 @@ def menu():
     database_created = False
     if os.path.isfile(DB_NAME):
         try:
-            source_cursor.execute(f"SELECT COUNT(*) FROM {TABLE_NAME}")
-            count = source_cursor.fetchone()[0]
+            with create_db_connection() as conn:
+                cursor = conn.cursor()
+                cursor.execute(f"SELECT COUNT(*) FROM {TABLE_NAME}")
+                count = cursor.fetchone()[0]
             if count >= 10:
                 database_created = True
             else:

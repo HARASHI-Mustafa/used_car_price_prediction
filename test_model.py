@@ -1,8 +1,8 @@
-from config import *
-from price_prediction import predict_car_price_ultimate
 from catboost import CatBoostRegressor
-from joblib import load
 import pandas as pd
+from joblib import load
+
+from price_prediction import predict_car_price_ultimate
 
 def main():
     # Load the model
